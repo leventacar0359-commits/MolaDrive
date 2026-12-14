@@ -14,23 +14,24 @@ jobs:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: 2. Tum XML ve Manifest Dosyalarini Hatasiz Olustur
+      - name: 2. Tum Proje Dosyalarini Dogru Konumlarda Olustur
         run: |
           mkdir -p app/src/main/res/xml app/src/main/res/drawable app/src/main/res/layout
+          mkdir -p app/src/main/java/com/moladrive/auto/model
+          mkdir -p app/src/main/java/com/moladrive/auto/voice
+          mkdir -p app/src/main/java/com/moladrive/auto/service
 
-          python3 -c '
+          python3 - << 'PYEOF'
           ns_a = "http://" + "schemas." + "android.com" + "/apk/res/android"
           ns_app = "http://" + "schemas." + "android.com" + "/apk/res-auto"
+          yt_home = "https://" + "m." + "youtube" + ".com"
+          yt_search = "https://" + "m." + "youtube" + ".com/results?search_query="
 
           with open("app/src/main/res/xml/automotive_app_desc.xml", "w") as f:
-              f.write("""<?xml version="1.0" encoding="utf-8"?>
-          <automotiveApp>
-              <uses name="media" />
-          </automotiveApp>
-          """)
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp>\n    <uses name="media" />\n</automotiveApp>\n')
 
           with open("app/src/main/res/drawable/ic_launcher_auto.xml", "w") as f:
-              f.write(f"""<vector xmlns:android="{ns_a}"
+              f.write(f'''<vector xmlns:android="{ns_a}"
               android:width="108dp"
               android:height="108dp"
               android:viewportWidth="24"
@@ -38,10 +39,10 @@ jobs:
               <path android:fillColor="#0D1117" android:pathData="M0,0h24v24h-24z"/>
               <path android:fillColor="#58A6FF" android:pathData="M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,13 6.5,13s1.5,0.67 1.5,1.5S7.33,16 6.5,16zM17.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5zM5,11l1.5,-4.5h11L19,11H5z"/>
           </vector>
-          """)
+          ''')
 
           with open("app/src/main/res/layout/activity_main.xml", "w") as f:
-              f.write(f"""<?xml version="1.0" encoding="utf-8"?>
+              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
           <LinearLayout xmlns:android="{ns_a}"
               xmlns:app="{ns_app}"
               android:layout_width="match_parent"
@@ -117,10 +118,10 @@ jobs:
                       android:visibility="gone" />
               </FrameLayout>
           </LinearLayout>
-          """)
+          ''')
 
           with open("app/src/main/AndroidManifest.xml", "w") as f:
-              f.write(f"""<?xml version="1.0" encoding="utf-8"?>
+              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="{ns_a}">
 
               <uses-permission android:name="android.permission.INTERNET" />
@@ -173,61 +174,47 @@ jobs:
 
               </application>
           </manifest>
-          """)
-          '
+          ''')
 
-      - name: 3. Java 17 Kurulumu
-        uses: actions/setup-java@v4
-        with:
-          java-version: '17'
-          distribution: 'temurin'
+          main_kt = f'''package com.moladrive.auto
 
-      - name: 4. Gradle Kurulumu
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
+          import android.Manifest
+          import android.content.ComponentName
+          import android.content.Intent
+          import android.content.pm.PackageManager
+          import android.net.Uri
+          import android.os.Build
+          import android.os.Bundle
+          import android.speech.RecognizerIntent
+          import android.view.View
+          import android.view.WindowManager
+          import android.webkit.WebChromeClient
+          import android.webkit.WebSettings
+          import android.webkit.WebViewClient
+          import android.widget.Toast
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+          import androidx.media3.common.MediaItem
+          import androidx.media3.exoplayer.ExoPlayer
+          import androidx.media3.session.MediaController
+          import androidx.media3.session.SessionToken
+          import com.google.common.util.concurrent.MoreExecutors
+          import com.moladrive.auto.databinding.ActivityMainBinding
+          import com.moladrive.auto.model.ChannelRepository
+          import com.moladrive.auto.service.MolaMediaService
+          import com.moladrive.auto.voice.VoiceAction
+          import com.moladrive.auto.voice.VoiceCommandProcessor
+          import java.util.Locale
 
-      - name: 5. Birim Testlerini Calistir
-        run: gradle testDebugUnitTest --stacktrace
+          class MainActivity : AppCompatActivity() {{
 
-      - name: 6. Debug APK Derle
-        run: gradle assembleDebug --stacktrace
+              private lateinit var binding: ActivityMainBinding
+              private var mediaController: MediaController? = null
+              private var fallbackPlayer: ExoPlayer? = null
 
-      - name: 7. Imza Anahtari Olustur
-        run: |
-          keytool -genkeypair -v \
-            -keystore release-key.jks \
-            -keyalg RSA \
-            -keysize 2048 \
-            -validity 10000 \
-            -alias moladrive \
-            -storepass MolaDrive2026! \
-            -keypass MolaDrive2026! \
-            -dname "CN=MolaDrive, OU=Auto, O=MolaDrive, L=Istanbul, S=Istanbul, C=TR"
-
-      - name: 8. Release APK Derle
-        run: gradle assembleRelease --stacktrace
-
-      - name: 9. APK Hizala ve Imzala
-        run: |
-          BUILD_TOOLS_DIR=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
-          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          ALIGNED_APK="app/build/outputs/apk/release/app-release-aligned.apk"
-          FINAL_APK="MolaDrive-Auto-Release.apk"
-
-          $BUILD_TOOLS_DIR/zipalign -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
-          $BUILD_TOOLS_DIR/apksigner sign \
-            --ks release-key.jks \
-            --ks-pass pass:MolaDrive2026! \
-            --key-pass pass:MolaDrive2026! \
-            --out "$FINAL_APK" \
-            "$ALIGNED_APK"
-
-      - name: 10. APK Paketini Yukle
-        uses: actions/upload-artifact@v4
-        with:
-          name: MolaDrive-APK-Paketi
-          path: |
-            MolaDrive-Auto-Release.apk
-            app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
+              private val speechLauncher = registerForActivityResult(
+                  ActivityResultContracts.StartActivityForResult()
+              ) {{ result ->
+                  if (result.resultCode == RESULT_OK) {{
+                      val spokenText = result.data
