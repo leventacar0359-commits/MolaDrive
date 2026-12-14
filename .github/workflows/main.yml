@@ -14,28 +14,161 @@ jobs:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: 2. Klasorleri ve XML Adreslerini Otomatik Onar
+      - name: 2. Tum XML ve Manifest Dosyalarini Hatasiz Olustur
         run: |
-          mkdir -p app/src/main/res/xml app/src/main/res/drawable
-          
-          cat << 'EOF' > app/src/main/res/xml/automotive_app_desc.xml
-          <?xml version="1.0" encoding="utf-8"?>
+          mkdir -p app/src/main/res/xml app/src/main/res/drawable app/src/main/res/layout
+
+          python3 -c '
+          ns_a = "http://" + "schemas." + "android.com" + "/apk/res/android"
+          ns_app = "http://" + "schemas." + "android.com" + "/apk/res-auto"
+
+          with open("app/src/main/res/xml/automotive_app_desc.xml", "w") as f:
+              f.write("""<?xml version="1.0" encoding="utf-8"?>
           <automotiveApp>
               <uses name="media" />
           </automotiveApp>
-          EOF
+          """)
 
-          python3 -c '
-          import glob
-          ns_android = "http://" + "schemas." + "android.com" + "/apk/res/android"
-          ns_auto = "http://" + "schemas." + "android.com" + "/apk/res-auto"
-          for path in glob.glob("app/src/main/**/*.xml", recursive=True):
-              with open(path, "r") as f:
-                  s = f.read()
-              s = s.replace("xmlns:android=\"http://android.com\"", f"xmlns:android=\"{ns_android}\"")
-              s = s.replace("xmlns:app=\"http://android.com\"", f"xmlns:app=\"{ns_auto}\"")
-              with open(path, "w") as f:
-                  f.write(s)
+          with open("app/src/main/res/drawable/ic_launcher_auto.xml", "w") as f:
+              f.write(f"""<vector xmlns:android="{ns_a}"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="24"
+              android:viewportHeight="24">
+              <path android:fillColor="#0D1117" android:pathData="M0,0h24v24h-24z"/>
+              <path android:fillColor="#58A6FF" android:pathData="M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,13 6.5,13s1.5,0.67 1.5,1.5S7.33,16 6.5,16zM17.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5zM5,11l1.5,-4.5h11L19,11H5z"/>
+          </vector>
+          """)
+
+          with open("app/src/main/res/layout/activity_main.xml", "w") as f:
+              f.write(f"""<?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="{ns_a}"
+              xmlns:app="{ns_app}"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:background="#0D1117"
+              android:orientation="horizontal"
+              android:padding="12dp">
+
+              <LinearLayout
+                  android:layout_width="220dp"
+                  android:layout_height="match_parent"
+                  android:orientation="vertical"
+                  android:paddingEnd="12dp">
+
+                  <TextView
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:paddingBottom="16dp"
+                      android:text="MolaDrive"
+                      android:textColor="#58A6FF"
+                      android:textSize="24sp"
+                      android:textStyle="bold" />
+
+                  <Button
+                      android:id="@+id/btnRadio"
+                      android:layout_width="match_parent"
+                      android:layout_height="64dp"
+                      android:layout_marginBottom="8dp"
+                      android:text="Canli Radyo"
+                      android:textSize="16sp" />
+
+                  <Button
+                      android:id="@+id/btnTv"
+                      android:layout_width="match_parent"
+                      android:layout_height="64dp"
+                      android:layout_marginBottom="8dp"
+                      android:text="Canli TV (Park)"
+                      android:textSize="16sp" />
+
+                  <Button
+                      android:id="@+id/btnYoutube"
+                      android:layout_width="match_parent"
+                      android:layout_height="64dp"
+                      android:layout_marginBottom="8dp"
+                      android:text="YouTube Modu"
+                      android:textSize="16sp" />
+
+                  <Button
+                      android:id="@+id/btnVoice"
+                      android:layout_width="match_parent"
+                      android:layout_height="64dp"
+                      android:backgroundTint="#238636"
+                      android:text="Sesli Komut"
+                      android:textSize="16sp" />
+              </LinearLayout>
+
+              <FrameLayout
+                  android:layout_width="0dp"
+                  android:layout_height="match_parent"
+                  android:layout_weight="1"
+                  android:background="#161B22">
+
+                  <androidx.media3.ui.PlayerView
+                      android:id="@+id/playerView"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      app:use_controller="true" />
+
+                  <WebView
+                      android:id="@+id/webView"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      android:visibility="gone" />
+              </FrameLayout>
+          </LinearLayout>
+          """)
+
+          with open("app/src/main/AndroidManifest.xml", "w") as f:
+              f.write(f"""<?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="{ns_a}">
+
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+              <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher_auto"
+                  android:label="MolaDrive"
+                  android:roundIcon="@drawable/ic_launcher_auto"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.Material3.Dark.NoActionBar"
+                  android:usesCleartextTraffic="true">
+
+                  <meta-data
+                      android:name="com.google.android.gms.car.application"
+                      android:resource="@xml/automotive_app_desc" />
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:configChanges="orientation|screenSize|keyboardHidden"
+                      android:exported="true"
+                      android:screenOrientation="sensorLandscape">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+
+                  <service
+                      android:name=".service.MolaMediaService"
+                      android:exported="true"
+                      android:foregroundServiceType="mediaPlayback">
+                      <intent-filter>
+                          <action android:name="androidx.media3.session.MediaLibraryService" />
+                          <action android:name="android.media.browse.MediaBrowserService" />
+                      </intent-filter>
+                  </service>
+
+              </application>
+          </manifest>
+          """)
           '
 
       - name: 3. Java 17 Kurulumu
