@@ -14,8 +14,17 @@ jobs:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: 2. XML Adreslerini Otomatik Onar
+      - name: 2. Klasorleri ve XML Adreslerini Otomatik Onar
         run: |
+          mkdir -p app/src/main/res/xml app/src/main/res/drawable
+          
+          cat << 'EOF' > app/src/main/res/xml/automotive_app_desc.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <automotiveApp>
+              <uses name="media" />
+          </automotiveApp>
+          EOF
+
           python3 -c '
           import glob
           ns_android = "http://" + "schemas." + "android.com" + "/apk/res/android"
