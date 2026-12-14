@@ -14,9 +14,6 @@ jobs:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: 2. Proje Dosyalarini Hazirla
-        run: python3 setup.py
-
       - name: 3. Java 17 Kurulumu
         uses: actions/setup-java@v4
         with:
