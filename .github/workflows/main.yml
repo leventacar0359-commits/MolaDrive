@@ -1,18 +1,60 @@
-name: MolaDrive Bulut APK Derleyici
+name: Test Et ve APK Uret
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
   workflow_dispatch:
 
 jobs:
   build:
-    name: Test Et ve APK Uret
+    name: MolaDrive Derleme ve Paketleme
     runs-on: ubuntu-latest
 
     steps:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
+
+      - name: 2. Proje Kok Yapilandirmasini Dogrula
+        run: |
+          if [ ! -f "settings.gradle.kts" ] && [ ! -f "settings.gradle" ]; then
+            cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "MolaDrive"
+          include(":app")
+          EOF
+          fi
+
+          if [ ! -f "build.gradle.kts" ] && [ ! -f "build.gradle" ]; then
+            cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+          fi
+
+          if [ ! -f "gradle.properties" ]; then
+            cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          EOF
+          fi
 
       - name: 3. Java 17 Kurulumu
         uses: actions/setup-java@v4
@@ -20,10 +62,10 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: 4. Gradle Kurulumu
+      - name: 4. Gradle Kurulumu ve Wrapper Hazirligi
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.7'
 
       - name: 5. Birim Testlerini Calistir
         run: gradle testDebugUnitTest --stacktrace
@@ -33,22 +75,41 @@ jobs:
 
       - name: 7. Imza Anahtari Olustur
         run: |
-          keytool -genkeypair -v -keystore release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias moladrive -storepass MolaDrive2026! -keypass MolaDrive2026! -dname "CN=MolaDrive, OU=Auto, O=MolaDrive, L=Istanbul, S=Istanbul, C=TR"
+          keytool -genkeypair -v \
+            -keystore moladrive-release.jks \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -alias moladrive \
+            -storepass android123 \
+            -keypass android123 \
+            -dname "CN=MolaDrive, OU=Auto, O=MolaDrive, L=Istanbul, S=TR, C=TR"
 
       - name: 8. Release APK Derle
         run: gradle assembleRelease --stacktrace
 
       - name: 9. APK Hizala ve Imzala
         run: |
-          BUILD_TOOLS_DIR=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
-          $BUILD_TOOLS_DIR/zipalign -v -p 4 "app/build/outputs/apk/release/app-release-unsigned.apk" "app/build/outputs/apk/release/app-release-aligned.apk"
-          $BUILD_TOOLS_DIR/apksigner sign --ks release-key.jks --ks-pass pass:MolaDrive2026! --key-pass pass:MolaDrive2026! --out "MolaDrive-Auto-Release.apk" "app/build/outputs/apk/release/app-release-aligned.apk"
+          BUILD_TOOLS_DIR=$(find $ANDROID_HOME/build-tools -maxdepth 1 -type d | sort -V | tail -n 1)
+          UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="app/build/outputs/apk/release/app-release-aligned.apk"
+          SIGNED_APK="app/build/outputs/apk/release/MolaDrive-release-signed.apk"
+
+          if [ -f "$UNSIGNED_APK" ]; then
+            "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" "$ALIGNED_APK"
+            "$BUILD_TOOLS_DIR/apksigner" sign \
+              --ks moladrive-release.jks \
+              --ks-pass pass:android123 \
+              --key-pass pass:android123 \
+              --out "$SIGNED_APK" \
+              "$ALIGNED_APK"
+          else
+            echo "Release APK bulunamadi, Debug APK paketleniyor."
+          fi
 
       - name: 10. APK Paketini Yukle
         uses: actions/upload-artifact@v4
         with:
-          name: MolaDrive-APK-Paketi
+          name: MolaDrive-APKs
           path: |
-            MolaDrive-Auto-Release.apk
-            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/release/*.apk
           retention-days: 30
