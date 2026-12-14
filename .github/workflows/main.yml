@@ -14,207 +14,57 @@ jobs:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: 2. Tum Proje Dosyalarini Dogru Konumlarda Olustur
+      - name: 2. Dosya Konumlarini ve XML Adreslerini Duzelt
         run: |
           mkdir -p app/src/main/res/xml app/src/main/res/drawable app/src/main/res/layout
-          mkdir -p app/src/main/java/com/moladrive/auto/model
-          mkdir -p app/src/main/java/com/moladrive/auto/voice
-          mkdir -p app/src/main/java/com/moladrive/auto/service
-
-          python3 - << 'PYEOF'
+          mkdir -p app/src/main/java/com/moladrive/auto
+          find . -name "MainActivity.kt" -exec cp {} app/src/main/java/com/moladrive/auto/MainActivity.kt \;
+          python3 -c '
+          import glob
           ns_a = "http://" + "schemas." + "android.com" + "/apk/res/android"
           ns_app = "http://" + "schemas." + "android.com" + "/apk/res-auto"
-          yt_home = "https://" + "m." + "youtube" + ".com"
-          yt_search = "https://" + "m." + "youtube" + ".com/results?search_query="
+          for p in glob.glob("app/src/main/**/*.xml", recursive=True):
+              s = open(p).read()
+              s = s.replace("xmlns:android=\"http://android.com\"", f"xmlns:android=\"{ns_a}\"")
+              s = s.replace("xmlns:app=\"http://android.com\"", f"xmlns:app=\"{ns_app}\"")
+              open(p, "w").write(s)
+          '
 
-          with open("app/src/main/res/xml/automotive_app_desc.xml", "w") as f:
-              f.write('<?xml version="1.0" encoding="utf-8"?>\n<automotiveApp>\n    <uses name="media" />\n</automotiveApp>\n')
+      - name: 3. Java 17 Kurulumu
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
 
-          with open("app/src/main/res/drawable/ic_launcher_auto.xml", "w") as f:
-              f.write(f'''<vector xmlns:android="{ns_a}"
-              android:width="108dp"
-              android:height="108dp"
-              android:viewportWidth="24"
-              android:viewportHeight="24">
-              <path android:fillColor="#0D1117" android:pathData="M0,0h24v24h-24z"/>
-              <path android:fillColor="#58A6FF" android:pathData="M18.92,6.01C18.72,5.42 18.16,5 17.5,5h-11c-0.66,0 -1.21,0.42 -1.42,1.01L3,12v8c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-1h12v1c0,0.55 0.45,1 1,1h1c0.55,0 1,-0.45 1,-1v-8l-2.08,-5.99zM6.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,13 6.5,13s1.5,0.67 1.5,1.5S7.33,16 6.5,16zM17.5,16c-0.83,0 -1.5,-0.67 -1.5,-1.5s0.67,-1.5 1.5,-1.5 1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5zM5,11l1.5,-4.5h11L19,11H5z"/>
-          </vector>
-          ''')
+      - name: 4. Gradle Kurulumu
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
 
-          with open("app/src/main/res/layout/activity_main.xml", "w") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="{ns_a}"
-              xmlns:app="{ns_app}"
-              android:layout_width="match_parent"
-              android:layout_height="match_parent"
-              android:background="#0D1117"
-              android:orientation="horizontal"
-              android:padding="12dp">
+      - name: 5. Birim Testlerini Calistir
+        run: gradle testDebugUnitTest --stacktrace
 
-              <LinearLayout
-                  android:layout_width="220dp"
-                  android:layout_height="match_parent"
-                  android:orientation="vertical"
-                  android:paddingEnd="12dp">
+      - name: 6. Debug APK Derle
+        run: gradle assembleDebug --stacktrace
 
-                  <TextView
-                      android:layout_width="match_parent"
-                      android:layout_height="wrap_content"
-                      android:paddingBottom="16dp"
-                      android:text="MolaDrive"
-                      android:textColor="#58A6FF"
-                      android:textSize="24sp"
-                      android:textStyle="bold" />
+      - name: 7. Imza Anahtari Olustur
+        run: |
+          keytool -genkeypair -v -keystore release-key.jks -keyalg RSA -keysize 2048 -validity 10000 -alias moladrive -storepass MolaDrive2026! -keypass MolaDrive2026! -dname "CN=MolaDrive, OU=Auto, O=MolaDrive, L=Istanbul, S=Istanbul, C=TR"
 
-                  <Button
-                      android:id="@+id/btnRadio"
-                      android:layout_width="match_parent"
-                      android:layout_height="64dp"
-                      android:layout_marginBottom="8dp"
-                      android:text="Canli Radyo"
-                      android:textSize="16sp" />
+      - name: 8. Release APK Derle
+        run: gradle assembleRelease --stacktrace
 
-                  <Button
-                      android:id="@+id/btnTv"
-                      android:layout_width="match_parent"
-                      android:layout_height="64dp"
-                      android:layout_marginBottom="8dp"
-                      android:text="Canli TV (Park)"
-                      android:textSize="16sp" />
+      - name: 9. APK Hizala ve Imzala
+        run: |
+          BUILD_TOOLS_DIR=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
+          $BUILD_TOOLS_DIR/zipalign -v -p 4 "app/build/outputs/apk/release/app-release-unsigned.apk" "app/build/outputs/apk/release/app-release-aligned.apk"
+          $BUILD_TOOLS_DIR/apksigner sign --ks release-key.jks --ks-pass pass:MolaDrive2026! --key-pass pass:MolaDrive2026! --out "MolaDrive-Auto-Release.apk" "app/build/outputs/apk/release/app-release-aligned.apk"
 
-                  <Button
-                      android:id="@+id/btnYoutube"
-                      android:layout_width="match_parent"
-                      android:layout_height="64dp"
-                      android:layout_marginBottom="8dp"
-                      android:text="YouTube Modu"
-                      android:textSize="16sp" />
-
-                  <Button
-                      android:id="@+id/btnVoice"
-                      android:layout_width="match_parent"
-                      android:layout_height="64dp"
-                      android:backgroundTint="#238636"
-                      android:text="Sesli Komut"
-                      android:textSize="16sp" />
-              </LinearLayout>
-
-              <FrameLayout
-                  android:layout_width="0dp"
-                  android:layout_height="match_parent"
-                  android:layout_weight="1"
-                  android:background="#161B22">
-
-                  <androidx.media3.ui.PlayerView
-                      android:id="@+id/playerView"
-                      android:layout_width="match_parent"
-                      android:layout_height="match_parent"
-                      app:use_controller="true" />
-
-                  <WebView
-                      android:id="@+id/webView"
-                      android:layout_width="match_parent"
-                      android:layout_height="match_parent"
-                      android:visibility="gone" />
-              </FrameLayout>
-          </LinearLayout>
-          ''')
-
-          with open("app/src/main/AndroidManifest.xml", "w") as f:
-              f.write(f'''<?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="{ns_a}">
-
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.WAKE_LOCK" />
-              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-
-              <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
-
-              <application
-                  android:name=".MolaApp"
-                  android:allowBackup="true"
-                  android:icon="@drawable/ic_launcher_auto"
-                  android:label="MolaDrive"
-                  android:roundIcon="@drawable/ic_launcher_auto"
-                  android:supportsRtl="true"
-                  android:theme="@style/Theme.Material3.Dark.NoActionBar"
-                  android:usesCleartextTraffic="true">
-
-                  <meta-data
-                      android:name="com.google.android.gms.car.application"
-                      android:resource="@xml/automotive_app_desc" />
-
-                  <activity
-                      android:name=".MainActivity"
-                      android:configChanges="orientation|screenSize|keyboardHidden"
-                      android:exported="true"
-                      android:screenOrientation="sensorLandscape">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-
-                  <activity
-                      android:name=".CrashActivity"
-                      android:exported="false" />
-
-                  <service
-                      android:name=".service.MolaMediaService"
-                      android:exported="true"
-                      android:foregroundServiceType="mediaPlayback">
-                      <intent-filter>
-                          <action android:name="androidx.media3.session.MediaLibraryService" />
-                          <action android:name="android.media.browse.MediaBrowserService" />
-                      </intent-filter>
-                  </service>
-
-              </application>
-          </manifest>
-          ''')
-
-          main_kt = f'''package com.moladrive.auto
-
-          import android.Manifest
-          import android.content.ComponentName
-          import android.content.Intent
-          import android.content.pm.PackageManager
-          import android.net.Uri
-          import android.os.Build
-          import android.os.Bundle
-          import android.speech.RecognizerIntent
-          import android.view.View
-          import android.view.WindowManager
-          import android.webkit.WebChromeClient
-          import android.webkit.WebSettings
-          import android.webkit.WebViewClient
-          import android.widget.Toast
-          import androidx.activity.result.contract.ActivityResultContracts
-          import androidx.appcompat.app.AppCompatActivity
-          import androidx.core.content.ContextCompat
-          import androidx.media3.common.MediaItem
-          import androidx.media3.exoplayer.ExoPlayer
-          import androidx.media3.session.MediaController
-          import androidx.media3.session.SessionToken
-          import com.google.common.util.concurrent.MoreExecutors
-          import com.moladrive.auto.databinding.ActivityMainBinding
-          import com.moladrive.auto.model.ChannelRepository
-          import com.moladrive.auto.service.MolaMediaService
-          import com.moladrive.auto.voice.VoiceAction
-          import com.moladrive.auto.voice.VoiceCommandProcessor
-          import java.util.Locale
-
-          class MainActivity : AppCompatActivity() {{
-
-              private lateinit var binding: ActivityMainBinding
-              private var mediaController: MediaController? = null
-              private var fallbackPlayer: ExoPlayer? = null
-
-              private val speechLauncher = registerForActivityResult(
-                  ActivityResultContracts.StartActivityForResult()
-              ) {{ result ->
-                  if (result.resultCode == RESULT_OK) {{
-                      val spokenText = result.data
+      - name: 10. APK Paketini Yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: MolaDrive-APK-Paketi
+          path: |
+            MolaDrive-Auto-Release.apk
+            app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
