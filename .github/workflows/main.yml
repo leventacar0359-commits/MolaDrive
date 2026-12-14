@@ -14,21 +14,8 @@ jobs:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: 2. Dosya Konumlarini ve XML Adreslerini Duzelt
-        run: |
-          mkdir -p app/src/main/res/xml app/src/main/res/drawable app/src/main/res/layout
-          mkdir -p app/src/main/java/com/moladrive/auto
-          find . -name "MainActivity.kt" -exec cp -n {} app/src/main/java/com/moladrive/auto/MainActivity.kt \; 2>/dev/null || true
-          python3 -c '
-          import glob
-          ns_a = "http://" + "schemas." + "android.com" + "/apk/res/android"
-          ns_app = "http://" + "schemas." + "android.com" + "/apk/res-auto"
-          for p in glob.glob("app/src/main/**/*.xml", recursive=True):
-              s = open(p).read()
-              s = s.replace("xmlns:android=\"http://android.com\"", f"xmlns:android=\"{ns_a}\"")
-              s = s.replace("xmlns:app=\"http://android.com\"", f"xmlns:app=\"{ns_app}\"")
-              open(p, "w").write(s)
-          '
+      - name: 2. Proje Dosyalarini Hazirla
+        run: python3 setup.py
 
       - name: 3. Java 17 Kurulumu
         uses: actions/setup-java@v4
