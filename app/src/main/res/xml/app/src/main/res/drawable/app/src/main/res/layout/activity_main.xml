@@ -1,76 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://android.com"
-    xmlns:app="http://android.com"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="#0D1117"
-    android:orientation="horizontal"
-    android:padding="12dp">
+<layout xmlns:android="http://android.com"
+    xmlns:app="http://android.com">
 
-    <LinearLayout
-        android:layout_width="220dp"
+    <data>
+        <variable
+            name="statusText"
+            type="String" />
+    </data>
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingEnd="12dp">
+        android:padding="24dp">
 
         <TextView
-            android:layout_width="match_parent"
+            android:id="@+id/txtStatus"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingBottom="16dp"
-            android:text="MolaDrive"
-            android:textColor="#58A6FF"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:text="@{statusText}"
+            android:textSize="18sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
 
-        <Button
-            android:id="@+id/btnRadio"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginBottom="8dp"
-            android:text="Canli Radyo"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btnTv"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginBottom="8dp"
-            android:text="Canli TV (Park)"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btnYoutube"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginBottom="8dp"
-            android:text="YouTube Modu"
-            android:textSize="16sp" />
-
-        <Button
-            android:id="@+id/btnVoice"
-            android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:backgroundTint="#238636"
-            android:text="Sesli Komut"
-            android:textSize="16sp" />
-    </LinearLayout>
-
-    <FrameLayout
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:background="#161B22">
-
-        <androidx.media3.ui.PlayerView
-            android:id="@+id/playerView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:use_controller="true" />
-
-        <WebView
-            android:id="@+id/webView"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
-    </FrameLayout>
-</LinearLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</layout>
