@@ -14,24 +14,39 @@ jobs:
       - name: 1. Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: 2. Java 17 Kurulumu
+      - name: 2. XML Adreslerini Otomatik Onar
+        run: |
+          python3 -c '
+          import glob
+          ns_android = "http://" + "schemas." + "android.com" + "/apk/res/android"
+          ns_auto = "http://" + "schemas." + "android.com" + "/apk/res-auto"
+          for path in glob.glob("app/src/main/**/*.xml", recursive=True):
+              with open(path, "r") as f:
+                  s = f.read()
+              s = s.replace("xmlns:android=\"http://android.com\"", f"xmlns:android=\"{ns_android}\"")
+              s = s.replace("xmlns:app=\"http://android.com\"", f"xmlns:app=\"{ns_auto}\"")
+              with open(path, "w") as f:
+                  f.write(s)
+          '
+
+      - name: 3. Java 17 Kurulumu
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: 3. Gradle Kurulumu
+      - name: 4. Gradle Kurulumu
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: 4. Birim Testlerini Calistir
+      - name: 5. Birim Testlerini Calistir
         run: gradle testDebugUnitTest --stacktrace
 
-      - name: 5. Debug APK Derle
+      - name: 6. Debug APK Derle
         run: gradle assembleDebug --stacktrace
 
-      - name: 6. Imza Anahtari Olustur
+      - name: 7. Imza Anahtari Olustur
         run: |
           keytool -genkeypair -v \
             -keystore release-key.jks \
@@ -43,10 +58,10 @@ jobs:
             -keypass MolaDrive2026! \
             -dname "CN=MolaDrive, OU=Auto, O=MolaDrive, L=Istanbul, S=Istanbul, C=TR"
 
-      - name: 7. Release APK Derle
+      - name: 8. Release APK Derle
         run: gradle assembleRelease --stacktrace
 
-      - name: 8. APK Hizala ve Imzala
+      - name: 9. APK Hizala ve Imzala
         run: |
           BUILD_TOOLS_DIR=$(find $ANDROID_HOME/build-tools -maxdepth 1 | sort -V | tail -n 1)
           UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
@@ -61,7 +76,7 @@ jobs:
             --out "$FINAL_APK" \
             "$ALIGNED_APK"
 
-      - name: 9. APK Paketini Yukle
+      - name: 10. APK Paketini Yukle
         uses: actions/upload-artifact@v4
         with:
           name: MolaDrive-APK-Paketi
