@@ -133,6 +133,7 @@ jobs:
               <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
 
               <application
+                  android:name=".MolaApp"
                   android:allowBackup="true"
                   android:icon="@drawable/ic_launcher_auto"
                   android:label="MolaDrive"
@@ -155,6 +156,10 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
+
+                  <activity
+                      android:name=".CrashActivity"
+                      android:exported="false" />
 
                   <service
                       android:name=".service.MolaMediaService"
